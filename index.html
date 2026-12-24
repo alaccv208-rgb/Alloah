@@ -8,10 +8,12 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; padding: 14px; background: #0b1120; color: #f8fafc; display: flex; justify-content: center; }
     .container { width: 100%; max-width: 560px; background: #1e293b; border-radius: 18px; padding: 18px; box-shadow: 0 12px 30px rgba(0,0,0,0.55); }
-    .case-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-    .case-tab { flex: 1; min-width: 160px; background: #0f172a; color: #cbd5e1; border: 1px solid #334155; padding: 9px 10px; border-radius: 10px; font-size: 0.84rem; font-weight: bold; cursor: pointer; }
+    .case-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+    .case-tab { flex: 1; min-width: 145px; background: #0f172a; color: #cbd5e1; border: 1px solid #334155; padding: 9px 10px; border-radius: 10px; font-size: 0.83rem; font-weight: bold; cursor: pointer; }
     .case-tab.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
     .case-tab.hard.active { background: #b91c1c; border-color: #f87171; }
+    .sound-btn { flex: 0 0 auto; min-width: auto; background: #0f172a; color: #4ade80; border: 1px solid #22c55e; padding: 9px 12px; border-radius: 10px; font-size: 0.82rem; font-weight: bold; cursor: pointer; }
+    .sound-btn.off { color: #94a3b8; border-color: #475569; }
     .header { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #334155; padding-bottom: 12px; margin-bottom: 12px; }
     .title { font-size: 1.02rem; font-weight: bold; color: #38bdf8; }
     .timer { background: #0f172a; padding: 6px 12px; border-radius: 8px; font-weight: bold; color: #facc15; }
@@ -55,6 +57,7 @@
   <div class="case-bar">
     <button class="case-tab active" id="tab-resp" onclick="selectCase('resp')">Case 1: Respiratory Distress</button>
     <button class="case-tab hard" id="tab-sepsis" onclick="selectCase('sepsis')">Case 2 (Hard): Septic Shock + Hypoglycemia</button>
+    <button class="sound-btn" id="sound-btn" onclick="toggleSound()">Sound: ON</button>
   </div>
   <div class="header">
     <div class="title" id="case-title">Pediatric Emergency Simulator</div>
@@ -159,11 +162,54 @@
   };
 
   let currentKey = "sepsis", vitals, score, seconds, timerInterval, tickInterval, finished, usedActions, lastTitle, bpSys, bpDia;
+  let soundEnabled = true, audioCtx = null;
 
   window.addEventListener("error", (e) => {
     const box = document.getElementById("log-box");
     if (box) box.innerHTML = `<div style="color:#f87171;">Script error: ${e.message}</div>`;
   });
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    const btn = document.getElementById("sound-btn");
+    btn.textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+    btn.classList.toggle("off", !soundEnabled);
+    if (soundEnabled) playTone(660, 0.08, "sine", 0.07);
+  }
+
+  function playTone(freq, duration, type = "sine", gainVal = 0.07) {
+    if (!soundEnabled) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  function playMonitorBeep() {
+    if (!vitals) return;
+    const isCritical = vitals.spo2 < 88 || (vitals.bg !== null && vitals.bg < 60);
+    playTone(isCritical ? 980 : 740, 0.06, isCritical ? "sawtooth" : "sine", isCritical ? 0.06 : 0.035);
+  }
+
+  function playOutcomeSound(win) {
+    if (win) {
+      playTone(587, 0.12, "triangle", 0.09);
+      setTimeout(() => playTone(880, 0.22, "triangle", 0.09), 130);
+    } else {
+      playTone(240, 0.25, "sawtooth", 0.09);
+      setTimeout(() => playTone(180, 0.35, "sawtooth", 0.09), 260);
+    }
+  }
 
   function selectCase(key) {
     currentKey = key;
@@ -211,6 +257,7 @@
       if (vitals.bg !== null) vitals.bg = Math.max(22, vitals.bg - 4);
       bpSys = Math.max(40, bpSys - 2); bpDia = Math.max(22, bpDia - 1);
       addLog("Ongoing deterioration due to delayed stabilization.", "#f87171");
+      playMonitorBeep();
       updateMonitor(); updateBabyVisuals(); checkOutcome();
     }, c.tick_ms);
   }
@@ -246,6 +293,8 @@
     if (action.effect.bg_set && vitals.bg !== null) vitals.bg = action.effect.bg_set;
     if (action.effect.bg_drop && vitals.bg !== null) vitals.bg = Math.max(20, vitals.bg - action.effect.bg_drop);
     score += action.points;
+    if (action.points >= 0) playTone(780, 0.09, "triangle", 0.07);
+    else playTone(220, 0.18, "sawtooth", 0.08);
     addLog(`(${document.getElementById("timer").textContent}) ${action.feedback}`, action.points >= 0 ? "#4ade80" : "#f87171");
     updateMonitor(); updateBabyVisuals(); checkOutcome();
   }
@@ -307,6 +356,7 @@
     finished = true; lastTitle = title;
     clearInterval(timerInterval); clearInterval(tickInterval);
     document.querySelectorAll(".action-btn").forEach(b => b.disabled = true);
+    playOutcomeSound(title.includes("Well Done"));
     const box = document.getElementById("result-box");
     box.style.display = "block"; box.style.borderColor = color;
     document.getElementById("result-title").textContent = title; document.getElementById("result-title").style.color = color;
