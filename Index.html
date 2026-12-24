@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>محاكي طوارئ الأطفال</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 16px;
+      background-color: #0b1120; color: #f8fafc;
+      display: flex; justify-content: center;
+    }
+    .container {
+      width: 100%; max-width: 540px;
+      background: #1e293b; border-radius: 16px;
+      padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #334155; padding-bottom: 12px; margin-bottom: 14px;
+    }
+    .title { font-size: 1.15rem; font-weight: bold; color: #38bdf8; }
+    .timer { background: #0f172a; padding: 6px 12px; border-radius: 8px; font-weight: bold; color: #facc15; }
+    .patient-info {
+      background: #0f172a; padding: 12px; border-radius: 10px;
+      font-size: 0.92rem; line-height: 1.5; margin-bottom: 16px; color: #cbd5e1;
+      border-right: 4px solid #38bdf8;
+    }
+    .monitor {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+      margin-bottom: 16px;
+    }
+    .vital {
+      background: #020617; padding: 12px; border-radius: 12px;
+      text-align: center; border: 1px solid #334155;
+    }
+    .vital-label { font-size: 0.8rem; color: #94a3b8; }
+    .vital-value { font-size: 1.7rem; font-weight: bold; margin-top: 4px; direction: ltr; }
+    .ok { color: #4ade80; }
+    .warn { color: #facc15; }
+    .danger { color: #f87171; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+    .actions { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    button.action-btn {
+      background: #334155; color: #f8fafc; border: 1px solid #475569;
+      padding: 12px 14px; border-radius: 10px; font-size: 0.95rem;
+      text-align: right; cursor: pointer; transition: 0.2s;
+    }
+    button.action-btn:hover:not(:disabled) { background: #0284c7; border-color: #38bdf8; }
+    button.action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .log {
+      background: #0f172a; padding: 12px; border-radius: 10px;
+      max-height: 150px; overflow-y: auto; font-size: 0.85rem; line-height: 1.5;
+    }
+    .log-item { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed #334155; }
+    .result-box {
+      display: none; margin-top: 16px; padding: 16px; border-radius: 12px;
+      background: #0f172a; border: 2px solid #38bdf8; text-align: center;
+    }
+    .restart-btn {
+      margin-top: 12px; background: #0284c7; color: #fff; border: none;
+      padding: 10px 20px; border-radius: 8px; font-size: 0.95rem; cursor: pointer;
+    }
+    .disclaimer { font-size: 0.75rem; color: #64748b; text-align: center; margin-top: 14px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="title" id="case-title">محاكي طوارئ الأطفال</div>
+    <div class="timer" id="timer">00:00</div>
+  </div>
+
+  <div class="patient-info" id="patient-info"></div>
+
+  <div class="monitor">
+    <div class="vital">
+      <div class="vital-label">تشبع الأكسجين (SpO2)</div>
+      <div class="vital-value" id="v-spo2">--%</div>
+    </div>
+    <div class="vital">
+      <div class="vital-label">النبض (HR)</div>
+      <div class="vital-value" id="v-hr">--</div>
+    </div>
+    <div class="vital">
+      <div class="vital-label">التنفس (RR)</div>
+      <div class="vital-value" id="v-rr">--</div>
+    </div>
+    <div class="vital">
+      <div class="vital-label">الحرارة / الضغط</div>
+      <div class="vital-value" style="font-size:1.15rem; color:#e2e8f0;" id="v-temp-bp">--</div>
+    </div>
+  </div>
+
+  <div class="actions" id="actions-list"></div>
+
+  <div class="log" id="log-box">
+    <div style="color:#94a3b8;">سجل القرارات والتقييم السريري سيظهر هنا...</div>
+  </div>
+
+  <div class="result-box" id="result-box">
+    <h3 id="result-title" style="margin:0 0 8px 0;"></h3>
+    <p id="result-msg" style="font-size:0.9rem; color:#cbd5e1;"></p>
+    <p id="result-score" style="font-weight:bold; color:#facc15;"></p>
+    <p id="result-debrief" style="font-size:0.85rem; color:#94a3b8; border-top:1px solid #334155; padding-top:8px;"></p>
+    <button class="restart-btn" onclick="startSimulation()">إعادة المحاكاة</button>
+  </div>
+
+  <div class="disclaimer">ملاحظة: أداة تعليمية وتدريبية للمحاكاة فقط ولا تغني عن التقييم السريري المباشر.</div>
+</div>
+
+<script>
+  const caseData = {
+    title: "رضيع يعاني من ضائقة تنفسية حادة",
+    patient: {
+      age: "4 أشهر",
+      weight_kg: 6,
+      chief_complaint: "سرعة تنفس، سحب بين الأضلاع، ورفض للرضاعة منذ 6 ساعات."
+    },
+    initial_vitals: { hr: 175, rr: 64, spo2: 86, bp: "78/48", temp: 38.2 },
+    actions: [
+      {
+        id: "o2_mask",
+        label: "إعطاء أكسجين (قناع غير راجع أو HFNC)",
+        effect: { spo2: +8, hr: -12, rr: -6 },
+        feedback: "إجراء صحيح وأساسي. تحسن تشبع الأكسجين وانخفض الإجهاد القلبي والتنفسي.",
+        points: 30
+      },
+      {
+        id: "suction",
+        label: "شفط لطيف لإفرازات الأنف",
+        effect: { spo2: +3, rr: -4 },
+        feedback: "خطوة ممتازة في الرضع لأنهم يتنفسون من الأنف بشكل أساسي.",
+        points: 15
+      },
+      {
+        id: "iv_access",
+        label: "فتح خط وريدي وإعطاء سوائل صيانة محسوبة",
+        effect: { hr: -8 },
+        feedback: "جيد جداً، بما أن الرضيع يرفض الرضاعة فهو يحتاج لدعم بالسوائل بحذر.",
+        points: 20
+      },
+      {
+        id: "cxr_now",
+        label: "طلب أشعة صدر (CXR) قبل تثبيت المريض",
+        effect: { spo2: -4, hr: 8 },
+        feedback: "خطأ في الترتيب! تثبيت الأكسجين ومجرى الهواء يأتي دائماً قبل نقل المريض للأشعة.",
+        points: -15
+      }
+    ],
+    win_spo2: 94,
+    lose_spo2: 75,
+    debrief: "في الرضع المصابين بالضائقة التنفسية: الأولوية المطلقة هي الأكسجين وشفط الإفرازات قبل أي فحص أو أشعة، مع مراقبة قدرة الرضيع على الرضاعة كعلامة مهمة على التعب."
+  };
+
+  let vitals, score, seconds, timerInterval, tickInterval, finished, usedActions;
+
+  function startSimulation() {
+    vitals = { ...caseData.initial_vitals };
+    score = 0;
+    seconds = 0;
+    finished = false;
+    usedActions = new Set();
+
+    document.getElementById("case-title").textContent = caseData.title;
+    document.getElementById("patient-info").textContent =
+      `العمر: ${caseData.patient.age} | الوزن: ${caseData.patient.weight_kg} كجم — الشكوى: ${caseData.patient.chief_complaint}`;
+    document.getElementById("log-box").innerHTML = "";
+    document.getElementById("result-box").style.display = "none";
+
+    renderActions();
+    updateMonitor();
+
+    clearInterval(timerInterval);
+    clearInterval(tickInterval);
+
+    timerInterval = setInterval(() => {
+      if (finished) return;
+      seconds++;
+      const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+      const s = String(seconds % 60).padStart(2, '0');
+      document.getElementById("timer").textContent = `${m}:${s}`;
+    }, 1000);
+
+    // تدهور تدريجي كل 15 ثانية إذا لم يتحسن المريض
+    tickInterval = setInterval(() => {
+      if (finished) return;
+      vitals.spo2 = Math.max(50, vitals.spo2 - 2);
+      vitals.hr = Math.min(220, vitals.hr + 4);
+      vitals.rr = Math.min(90, vitals.rr + 2);
+      addLog("تأخر في التثبيت: تدهور بسيط في العلامات الحيوية.", "#f87171");
+      updateMonitor();
+      checkOutcome();
+    }, 15000);
+  }
+
+  function renderActions() {
+    const list = document.getElementById("actions-list");
+    list.innerHTML = "";
+    caseData.actions.forEach(action => {
+      const btn = document.createElement("button");
+      btn.className = "action-btn";
+      btn.id = `btn-${action.id}`;
+      btn.textContent = action.label;
+      btn.onclick = () => performAction(action, btn);
+      list.appendChild(btn);
+    });
+  }
+
+  function performAction(action, btn) {
+    if (finished || usedActions.has(action.id)) return;
+    usedActions.add(action.id);
+    btn.disabled = true;
+
+    if (action.effect.spo2) vitals.spo2 = Math.min(100, Math.max(50, vitals.spo2 + action.effect.spo2));
+    if (action.effect.hr) vitals.hr = Math.min(220, Math.max(60, vitals.hr + action.effect.hr));
+    if (action.effect.rr) vitals.rr = Math.min(90, Math.max(12, vitals.rr + action.effect.rr));
+    score += action.points;
+
+    const color = action.points >= 0 ? "#4ade80" : "#f87171";
+    addLog(`(${document.getElementById("timer").textContent}) ${action.feedback}`, color);
+    updateMonitor();
+    checkOutcome();
+  }
+
+  function updateMonitor() {
+    const spo2El = document.getElementById("v-spo2");
+    const hrEl = document.getElementById("v-hr");
+    const rrEl = document.getElementById("v-rr");
+
+    spo2El.textContent = `${vitals.spo2}%`;
+    hrEl.textContent = vitals.hr;
+    rrEl.textContent = vitals.rr;
+    document.getElementById("v-temp-bp").textContent = `${vitals.temp}°C | ${vitals.bp}`;
+
+    spo2El.className = "vital-value " + (vitals.spo2 >= 94 ? "ok" : vitals.spo2 >= 88 ? "warn" : "danger");
+    hrEl.className = "vital-value " + (vitals.hr <= 160 ? "ok" : vitals.hr <= 180 ? "warn" : "danger");
+    rrEl.className = "vital-value " + (vitals.rr <= 50 ? "ok" : vitals.rr <= 62 ? "warn" : "danger");
+  }
+
+  function addLog(text, color = "#cbd5e1") {
+    const box = document.getElementById("log-box");
+    const item = document.createElement("div");
+    item.className = "log-item";
+    item.style.color = color;
+    item.textContent = text;
+    box.prepend(item);
+  }
+
+  function checkOutcome() {
+    if (vitals.spo2 >= caseData.win_spo2) {
+      endSimulation("أحسنت! تم تثبيت الحالة", "نجحت في رفع تشبع الأكسجين وتأمين الحالة التنفسية.", "#4ade80");
+    } else if (vitals.spo2 <= caseData.lose_spo2) {
+      endSimulation("حالة حرجة!", "تدهور الأكسجين لمستوى خطير والمريض يحتاج لدعم تنفسي عاجل.", "#f87171");
+    }
+  }
+
+  function endSimulation(title, msg, color) {
+    finished = true;
+    clearInterval(timerInterval);
+    clearInterval(tickInterval);
+    document.querySelectorAll(".action-btn").forEach(b => b.disabled = true);
+
+    const box = document.getElementById("result-box");
+    box.style.display = "block";
+    box.style.borderColor = color;
+    document.getElementById("result-title").textContent = title;
+    document.getElementById("result-title").style.color = color;
+    document.getElementById("result-msg").textContent = msg;
+    document.getElementById("result-score").textContent = `النقاط: ${score} | الوقت: ${document.getElementById("timer").textContent}`;
+    document.getElementById("result-debrief").textContent = `خلاصة سريرية: ${caseData.debrief}`;
+  }
+
+  startSimulation();
+</script>
+</body>
+</html>
