@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>محاكي طوارئ الأطفال — الرضيع التفاعلي</title>
+  <title>Pediatric Emergency Simulator</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
@@ -16,30 +16,44 @@
       background: #1e293b; border-radius: 18px;
       padding: 18px; box-shadow: 0 12px 30px rgba(0,0,0,0.55);
     }
+    .case-bar {
+      display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .case-tab {
+      flex: 1; min-width: 160px;
+      background: #0f172a; color: #cbd5e1; border: 1px solid #334155;
+      padding: 9px 10px; border-radius: 10px; font-size: 0.84rem; font-weight: bold;
+      cursor: pointer; transition: 0.2s;
+    }
+    .case-tab.active {
+      background: #0284c7; color: #fff; border-color: #38bdf8;
+    }
+    .case-tab.hard.active {
+      background: #b91c1c; border-color: #f87171;
+    }
     .header {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       border-bottom: 1px solid #334155; padding-bottom: 12px; margin-bottom: 12px;
     }
-    .title { font-size: 1.05rem; font-weight: bold; color: #38bdf8; }
+    .title { font-size: 1.02rem; font-weight: bold; color: #38bdf8; }
     .timer { background: #0f172a; padding: 6px 12px; border-radius: 8px; font-weight: bold; color: #facc15; }
     .patient-info {
       background: #0f172a; padding: 11px 12px; border-radius: 10px;
-      font-size: 0.9rem; line-height: 1.5; margin-bottom: 12px; color: #cbd5e1;
-      border-right: 4px solid #38bdf8;
+      font-size: 0.88rem; line-height: 1.55; margin-bottom: 12px; color: #cbd5e1;
+      border-left: 4px solid #38bdf8;
     }
 
-    /* مسرح الرضيع التفاعلي */
     .bed-stage {
       background: radial-gradient(circle at top, #172554 0%, #090d16 75%);
       border: 1px solid #334155; border-radius: 14px;
       padding: 10px; margin-bottom: 12px; position: relative; overflow: hidden;
     }
     .status-pill {
-      position: absolute; top: 10px; left: 10px; z-index: 3;
-      font-size: 0.78rem; font-weight: bold; padding: 4px 10px;
-      border-radius: 999px; background: rgba(15,23,42,0.85); border: 1px solid #475569;
+      position: absolute; top: 10px; right: 10px; z-index: 3;
+      font-size: 0.76rem; font-weight: bold; padding: 4px 10px;
+      border-radius: 999px; background: rgba(15,23,42,0.88); border: 1px solid #475569;
     }
-    .baby-svg { width: 100%; height: 220px; display: block; }
+    .baby-svg { width: 100%; height: 215px; display: block; }
 
     .chest-group {
       transform-origin: 200px 155px;
@@ -58,14 +72,9 @@
       0%, 100% { transform: translateY(0); }
       50% { transform: translateY(3px); }
     }
-    .o2-mask { opacity: 0; transition: opacity 0.3s ease; }
-    .o2-mask.active { opacity: 1; }
-    .iv-line { opacity: 0; transition: opacity 0.3s ease; }
-    .iv-line.active { opacity: 1; }
-    .suction-wand { opacity: 0; transition: opacity 0.25s ease; }
-    .suction-wand.active { opacity: 1; }
+    .o2-mask, .iv-line, .suction-wand, .abx-badge { opacity: 0; transition: opacity 0.3s ease; }
+    .o2-mask.active, .iv-line.active, .suction-wand.active, .abx-badge.active { opacity: 1; }
 
-    /* شريط موجة نبض بسيطة */
     .wave-bar {
       background: #020617; border: 1px solid #1e293b; border-radius: 10px;
       padding: 6px 10px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px;
@@ -88,7 +97,7 @@
       text-align: center; border: 1px solid #334155;
     }
     .vital-label { font-size: 0.78rem; color: #94a3b8; }
-    .vital-value { font-size: 1.55rem; font-weight: bold; margin-top: 2px; direction: ltr; }
+    .vital-value { font-size: 1.5rem; font-weight: bold; margin-top: 2px; }
     .ok { color: #4ade80; }
     .warn { color: #facc15; }
     .danger { color: #f87171; animation: pulse 1s infinite; }
@@ -97,15 +106,15 @@
     .actions { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
     button.action-btn {
       background: #334155; color: #f8fafc; border: 1px solid #475569;
-      padding: 11px 13px; border-radius: 10px; font-size: 0.92rem;
-      text-align: right; cursor: pointer; transition: 0.2s;
+      padding: 11px 13px; border-radius: 10px; font-size: 0.9rem;
+      text-align: left; cursor: pointer; transition: 0.2s;
     }
     button.action-btn:hover:not(:disabled) { background: #0284c7; border-color: #38bdf8; }
-    button.action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .log {
       background: #0f172a; padding: 11px; border-radius: 10px;
-      max-height: 145px; overflow-y: auto; font-size: 0.84rem; line-height: 1.5;
+      max-height: 150px; overflow-y: auto; font-size: 0.83rem; line-height: 1.5;
     }
     .log-item { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed #334155; }
     .result-box {
@@ -124,71 +133,69 @@
 <body>
 
 <div class="container">
+  <div class="case-bar">
+    <button class="case-tab active" id="tab-resp" onclick="selectCase('resp')">Case 1: Respiratory Distress</button>
+    <button class="case-tab hard" id="tab-sepsis" onclick="selectCase('sepsis')">Case 2 (Hard): Septic Shock + Hypoglycemia</button>
+  </div>
+
   <div class="header">
-    <div class="title" id="case-title">محاكي طوارئ الأطفال</div>
+    <div class="title" id="case-title">Pediatric Emergency Simulator</div>
     <div class="timer" id="timer">00:00</div>
   </div>
 
   <div class="patient-info" id="patient-info"></div>
 
   <div class="bed-stage">
-    <div class="status-pill" id="status-pill">تقييم أولي</div>
-    <svg class="baby-svg" viewBox="0 0 400 220" aria-label="رضيع تفاعلي">
-      <!-- سرير/مفرش -->
+    <div class="status-pill" id="status-pill">Initial Assessment</div>
+    <svg class="baby-svg" viewBox="0 0 400 220" aria-label="Interactive infant">
       <rect x="45" y="186" width="310" height="22" rx="11" fill="#1e293b" stroke="#475569"/>
       <ellipse cx="200" cy="186" rx="135" ry="10" fill="#0f172a"/>
 
-      <!-- الذراع اليسرى + خط وريدي -->
       <path d="M150 140 Q108 156 102 178" fill="none" stroke="#f3c6a5" stroke-width="18" stroke-linecap="round"/>
       <g class="iv-line" id="iv-overlay">
         <rect x="108" y="156" width="18" height="7" rx="2" transform="rotate(-22 108 156)" fill="#38bdf8"/>
         <path d="M117 160 L78 196" stroke="#7dd3fc" stroke-width="2.5" stroke-dasharray="4 2"/>
       </g>
 
-      <!-- الذراع اليمنى -->
       <path d="M250 140 Q292 156 298 178" fill="none" stroke="#f3c6a5" stroke-width="18" stroke-linecap="round"/>
 
-      <!-- جسم الرضيع + حركة التنفس -->
       <g class="chest-group" id="chest-group">
         <rect x="148" y="116" width="104" height="74" rx="34" fill="#f3c6a5" id="body-skin"/>
-        <!-- حفاض/ملابس -->
         <path d="M152 162 Q200 186 248 162 L248 184 Q200 198 152 184 Z" fill="#e2e8f0"/>
-        <!-- سحب ضلعي -->
         <g class="retraction" id="retraction-marks">
           <path d="M174 134 Q200 142 226 134" fill="none" stroke="#991b1b" stroke-width="2.5" stroke-linecap="round"/>
           <path d="M178 144 Q200 151 222 144" fill="none" stroke="#991b1b" stroke-width="2.5" stroke-linecap="round"/>
         </g>
       </g>
 
-      <!-- الرأس -->
       <circle cx="200" cy="84" r="46" fill="#f3c6a5" id="head-skin"/>
-      <!-- شعر خفيف -->
       <path d="M168 52 Q200 32 232 52 Q212 46 200 54 Q188 46 168 52 Z" fill="#475569"/>
-      <!-- العينان -->
       <circle cx="182" cy="82" r="5" fill="#0f172a"/>
       <circle cx="218" cy="82" r="5" fill="#0f172a"/>
       <circle cx="180" cy="80" r="1.8" fill="#fff"/>
       <circle cx="216" cy="80" r="1.8" fill="#fff"/>
-      <!-- الفم -->
       <ellipse cx="200" cy="103" rx="8" ry="6" fill="#9f1239" id="mouth-shape"/>
 
-      <!-- قناع الأكسجين -->
       <g class="o2-mask" id="o2-overlay">
         <path d="M174 84 Q200 72 226 84 L220 116 Q200 124 180 116 Z" fill="rgba(186,230,253,0.45)" stroke="#38bdf8" stroke-width="2.5"/>
         <path d="M174 92 Q156 86 154 66" fill="none" stroke="#7dd3fc" stroke-width="2.5"/>
         <path d="M226 92 Q244 86 246 66" fill="none" stroke="#7dd3fc" stroke-width="2.5"/>
       </g>
 
-      <!-- أداة شفط الأنف -->
       <g class="suction-wand" id="suction-overlay">
         <path d="M200 96 L252 54" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
         <circle cx="256" cy="50" r="10" fill="#0284c7"/>
+      </g>
+
+      <g class="abx-badge" id="abx-overlay">
+        <rect x="275" y="18" width="112" height="26" rx="8" fill="#14532d" stroke="#4ade80"/>
+        <text x="331" y="35" text-anchor="middle" fill="#dcfce7" font-size="11" font-weight="bold">IV Antibiotics</text>
       </g>
     </svg>
   </div>
 
   <div class="wave-bar">
-    <div class="wave-label">ECG / نبض</div>
+    <div class="wave-label">ECG / Pulse</div>
     <svg class="wave-svg" viewBox="0 0 420 34">
       <path class="wave-path" id="ecg-path" d="M0 18 L50 18 L64 18 L72 6 L80 30 L88 18 L145 18 L159 18 L167 6 L175 30 L183 18 L240 18 L254 18 L262 6 L270 30 L278 18 L335 18 L349 18 L357 6 L365 30 L373 18 L420 18"/>
     </svg>
@@ -196,20 +203,20 @@
 
   <div class="monitor">
     <div class="vital">
-      <div class="vital-label">تشبع الأكسجين (SpO2)</div>
+      <div class="vital-label">Oxygen Saturation (SpO2)</div>
       <div class="vital-value" id="v-spo2">--%</div>
     </div>
     <div class="vital">
-      <div class="vital-label">النبض (HR)</div>
+      <div class="vital-label">Heart Rate (HR)</div>
       <div class="vital-value" id="v-hr">--</div>
     </div>
     <div class="vital">
-      <div class="vital-label">التنفس (RR)</div>
+      <div class="vital-label">Respiratory Rate (RR)</div>
       <div class="vital-value" id="v-rr">--</div>
     </div>
     <div class="vital">
-      <div class="vital-label">الحرارة / الضغط</div>
-      <div class="vital-value" style="font-size:1.1rem; color:#e2e8f0;" id="v-temp-bp">--</div>
+      <div class="vital-label" id="v-extra-label">Temp / BP</div>
+      <div class="vital-value" style="font-size:1.05rem; color:#e2e8f0;" id="v-extra">--</div>
     </div>
   </div>
 
@@ -223,73 +230,78 @@
     <p id="result-score" style="font-weight:bold; color:#facc15;"></p>
     <p id="result-debrief" style="font-size:0.84rem; color:#94a3b8; border-top:1px solid #334155; padding-top:8px;"></p>
     <div class="btn-row">
-      <button class="restart-btn" onclick="startSimulation()">إعادة المحاكاة</button>
-      <button class="share-btn" onclick="shareResult()">مشاركة النتيجة</button>
+      <button class="restart-btn" onclick="startSimulation()">Restart Simulation</button>
+      <button class="share-btn" onclick="shareResult()">Share Result</button>
     </div>
   </div>
 
-  <div class="disclaimer">أداة تعليمية وتدريبية للمحاكاة فقط ولا تغني عن التقييم السريري المباشر.</div>
+  <div class="disclaimer">Educational simulation tool only; not a substitute for direct clinical judgment.</div>
 </div>
 
 <script>
-  const caseData = {
-    title: "رضيع يعاني من ضائقة تنفسية حادة",
-    patient: {
-      age: "4 أشهر",
-      weight_kg: 6,
-      chief_complaint: "سرعة تنفس، سحب بين الأضلاع، ورفض للرضاعة منذ 6 ساعات."
+  const cases = {
+    resp: {
+      title: "Infant with Acute Respiratory Distress",
+      patient: { age: "4 months", weight_kg: 6, extra_info: "Mental status: Alert-ish | CRT: 2s", chief_complaint: "Tachypnea, intercostal retractions, and poor feeding for 6 hours." },
+      initial_vitals: { hr: 175, rr: 64, spo2: 86, bp: "78/48", temp: 38.2, bg: null },
+      tick_ms: 15000,
+      win_spo2: 94,
+      lose_spo2: 75,
+      requires_bg_fix: false,
+      debrief: "In infant respiratory distress: prioritize supplemental oxygen and gentle nasal suctioning before imaging or transport.",
+      actions: [
+        { id: "o2_mask", label: "Administer oxygen (non-rebreather or HFNC)", effect: { spo2: +8, hr: -12, rr: -6 }, feedback: "Correct: SpO2 improved and cardiorespiratory strain decreased.", points: 30, visual: "o2" },
+        { id: "suction", label: "Gentle nasal suctioning", effect: { spo2: +3, rr: -4 }, feedback: "Great: infants are predominantly obligate nasal breathers.", points: 15, visual: "suction" },
+        { id: "iv_access", label: "Establish IV access & cautious maintenance fluids", effect: { hr: -8 }, feedback: "Good: supports hydration cautiously with poor feeding.", points: 20, visual: "iv" },
+        { id: "cxr_now", label: "Order chest X-ray (CXR) before stabilizing", effect: { spo2: -4, hr: 8 }, feedback: "Sequence error: stabilization comes before imaging transfer.", points: -15 }
+      ]
     },
-    initial_vitals: { hr: 175, rr: 64, spo2: 86, bp: "78/48", temp: 38.2 },
-    actions: [
-      {
-        id: "o2_mask",
-        label: "إعطاء أكسجين (قناع غير راجع أو HFNC)",
-        effect: { spo2: +8, hr: -12, rr: -6 },
-        feedback: "إجراء صحيح وأساسي. تحسن تشبع الأكسجين وانخفض الإجهاد القلبي والتنفسي.",
-        points: 30
-      },
-      {
-        id: "suction",
-        label: "شفط لطيف لإفرازات الأنف",
-        effect: { spo2: +3, rr: -4 },
-        feedback: "خطوة ممتازة في الرضع لأنهم يتنفسون من الأنف بشكل أساسي.",
-        points: 15
-      },
-      {
-        id: "iv_access",
-        label: "فتح خط وريدي وإعطاء سوائل صيانة محسوبة",
-        effect: { hr: -8 },
-        feedback: "جيد جداً، بما أن الرضيع يرفض الرضاعة فهو يحتاج لدعم بالسوائل بحذر.",
-        points: 20
-      },
-      {
-        id: "cxr_now",
-        label: "طلب أشعة صدر (CXR) قبل تثبيت المريض",
-        effect: { spo2: -4, hr: 8 },
-        feedback: "خطأ في الترتيب! تثبيت الأكسجين ومجرى الهواء يأتي دائماً قبل نقل المريض للأشعة.",
-        points: -15
-      }
-    ],
-    win_spo2: 94,
-    lose_spo2: 75,
-    debrief: "في الرضع المصابين بالضائقة التنفسية: الأولوية المطلقة هي الأكسجين وشفط الإفرازات قبل أي فحص أو أشعة، مع مراقبة قدرة الرضيع على الرضاعة كعلامة مهمة على التعب."
+    sepsis: {
+      title: "Hard Case: Severe Septic Shock & Hypoglycemia",
+      patient: { age: "6 weeks", weight_kg: 4.2, extra_info: "Mental status: Marked lethargy | CRT: 5s | Mottled", chief_complaint: "Sudden lethargy, cool extremities, tachycardia, hypotension, and low blood glucose." },
+      initial_vitals: { hr: 196, rr: 68, spo2: 87, bp: "58/32", temp: 36.1, bg: 42 },
+      tick_ms: 10000,
+      win_spo2: 94,
+      lose_spo2: 76,
+      requires_bg_fix: true,
+      debrief: "In septic shock with hypoglycemia: support oxygenation, obtain IV access, correct glucose promptly, give reassessed fluid boluses, and start antibiotics without delaying resuscitation for an LP.",
+      actions: [
+        { id: "o2_sepsis", label: "High-flow oxygen & airway support", effect: { spo2: +6, hr: -8, rr: -6 }, feedback: "Essential: initial oxygenation support.", points: 20, visual: "o2" },
+        { id: "iv_bolus", label: "IV access + isotonic bolus (10–20 mL/kg)", effect: { spo2: +3, hr: -14, bp_boost: 14 }, feedback: "Good: partial perfusion recovery; reassess lungs and liver.", points: 25, visual: "iv" },
+        { id: "dextrose", label: "Correct hypoglycemia immediately (IV dextrose)", effect: { spo2: +4, hr: -10, bg_set: 118 }, feedback: "Critical save! Brain protected from severe hypoglycemia.", points: 35, visual: "iv" },
+        { id: "abx_now", label: "Administer broad-spectrum IV antibiotics (1st hour)", effect: { spo2: +2, hr: -6 }, feedback: "Strong: timely source-directed therapy.", points: 25, visual: "abx" },
+        { id: "lp_delay", label: "Delay resuscitation to perform lumbar puncture (LP) now", effect: { spo2: -6, hr: 12, bg_drop: 10 }, feedback: "Critical sequence error! Do not delay resuscitation for LP in an unstable infant.", points: -25 }
+      ]
+    }
   };
 
-  let vitals, score, seconds, timerInterval, tickInterval, finished, usedActions, lastTitle;
+  let currentKey = "sepsis";
+  let vitals, score, seconds, timerInterval, tickInterval, finished, usedActions, lastTitle, bpSys, bpDia;
+
+  function selectCase(key) {
+    currentKey = key;
+    document.getElementById("tab-resp").classList.toggle("active", key === "resp");
+    document.getElementById("tab-sepsis").classList.toggle("active", key === "sepsis");
+    startSimulation();
+  }
 
   function startSimulation() {
-    vitals = { ...caseData.initial_vitals };
+    const c = cases[currentKey];
+    vitals = { ...c.initial_vitals };
+    const [s, d] = c.initial_vitals.bp.split("/").map(Number);
+    bpSys = s; bpDia = d;
     score = 0; seconds = 0; finished = false; lastTitle = "";
     usedActions = new Set();
 
     document.getElementById("o2-overlay").classList.remove("active");
     document.getElementById("iv-overlay").classList.remove("active");
     document.getElementById("suction-overlay").classList.remove("active");
+    document.getElementById("abx-overlay").classList.remove("active");
 
-    document.getElementById("case-title").textContent = caseData.title;
+    document.getElementById("case-title").textContent = c.title;
     document.getElementById("patient-info").textContent =
-      `العمر: ${caseData.patient.age} | الوزن: ${caseData.patient.weight_kg} كجم — الشكوى: ${caseData.patient.chief_complaint}`;
-    document.getElementById("log-box").innerHTML = `<div style="color:#94a3b8;">سجل القرارات والتقييم السريري سيظهر هنا...</div>`;
+      `Age: ${c.patient.age} | Weight: ${c.patient.weight_kg} kg | ${c.patient.extra_info} — Chief complaint: ${c.patient.chief_complaint}`;
+    document.getElementById("log-box").innerHTML = `<div style="color:#94a3b8;">Decision log and clinical feedback will appear here...</div>`;
     document.getElementById("result-box").style.display = "none";
 
     renderActions();
@@ -303,26 +315,29 @@
       if (finished) return;
       seconds++;
       const m = String(Math.floor(seconds / 60)).padStart(2, '0');
-      const s = String(seconds % 60).padStart(2, '0');
-      document.getElementById("timer").textContent = `${m}:${s}`;
+      const sSec = String(seconds % 60).padStart(2, '0');
+      document.getElementById("timer").textContent = `${m}:${sSec}`;
     }, 1000);
 
     tickInterval = setInterval(() => {
       if (finished) return;
       vitals.spo2 = Math.max(50, vitals.spo2 - 2);
-      vitals.hr = Math.min(220, vitals.hr + 4);
-      vitals.rr = Math.min(90, vitals.rr + 2);
-      addLog("تأخر في التثبيت: تدهور بسيط في العلامات الحيوية.", "#f87171");
+      vitals.hr = Math.min(225, vitals.hr + 4);
+      vitals.rr = Math.min(92, vitals.rr + 2);
+      if (vitals.bg !== null) vitals.bg = Math.max(22, vitals.bg - 4);
+      bpSys = Math.max(40, bpSys - 2);
+      bpDia = Math.max(22, bpDia - 1);
+      addLog("Ongoing deterioration due to delayed stabilization.", "#f87171");
       updateMonitor();
       updateBabyVisuals();
       checkOutcome();
-    }, 15000);
+    }, c.tick_ms);
   }
 
   function renderActions() {
     const list = document.getElementById("actions-list");
     list.innerHTML = "";
-    caseData.actions.forEach(action => {
+    cases[currentKey].actions.forEach(action => {
       const btn = document.createElement("button");
       btn.className = "action-btn";
       btn.textContent = action.label;
@@ -336,121 +351,13 @@
     usedActions.add(action.id);
     btn.disabled = true;
 
-    if (action.id === "o2_mask") document.getElementById("o2-overlay").classList.add("active");
-    if (action.id === "iv_access") document.getElementById("iv-overlay").classList.add("active");
-    if (action.id === "suction") {
+    if (action.visual === "o2") document.getElementById("o2-overlay").classList.add("active");
+    if (action.visual === "iv") document.getElementById("iv-overlay").classList.add("active");
+    if (action.visual === "abx") document.getElementById("abx-overlay").classList.add("active");
+    if (action.visual === "suction") {
       const wand = document.getElementById("suction-overlay");
       wand.classList.add("active");
       setTimeout(() => wand.classList.remove("active"), 2500);
     }
 
-    if (action.effect.spo2) vitals.spo2 = Math.min(100, Math.max(50, vitals.spo2 + action.effect.spo2));
-    if (action.effect.hr) vitals.hr = Math.min(220, Math.max(60, vitals.hr + action.effect.hr));
-    if (action.effect.rr) vitals.rr = Math.min(90, Math.max(12, vitals.rr + action.effect.rr));
-    score += action.points;
-
-    const color = action.points >= 0 ? "#4ade80" : "#f87171";
-    addLog(`(${document.getElementById("timer").textContent}) ${action.feedback}`, color);
-    updateMonitor();
-    updateBabyVisuals();
-    checkOutcome();
-  }
-
-  function updateBabyVisuals() {
-    const head = document.getElementById("head-skin");
-    const body = document.getElementById("body-skin");
-    const pill = document.getElementById("status-pill");
-    const retr = document.getElementById("retraction-marks");
-    const mouth = document.getElementById("mouth-shape");
-    const ecg = document.getElementById("ecg-path");
-
-    // لون الجلد حسب SpO2
-    let skin = "#f3c6a5", pillText = "مستقر نسبياً", pillColor = "#4ade80", ecgColor = "#4ade80";
-    if (vitals.spo2 < 85) {
-      skin = "#b8c7dc"; pillText = "زرقة / نقص أكسجين حاد"; pillColor = "#f87171"; ecgColor = "#f87171";
-    } else if (vitals.spo2 < 94) {
-      skin = "#dfc7b8"; pillText = "ضائقة تنفسية"; pillColor = "#facc15"; ecgColor = "#facc15";
-    }
-    head.setAttribute("fill", skin);
-    body.setAttribute("fill", skin);
-    pill.textContent = pillText;
-    pill.style.color = pillColor;
-    ecg.style.stroke = ecgColor;
-
-    // سرعة التنفس والسحب الضلعي
-    const rrDur = Math.max(0.45, Math.min(1.6, 60 / Math.max(20, vitals.rr)));
-    document.documentElement.style.setProperty("--rr-dur", `${rrDur.toFixed(2)}s`);
-    retr.classList.toggle("active", vitals.rr >= 55 || vitals.spo2 < 92);
-
-    // سرعة النبض
-    const hrDur = Math.max(0.35, Math.min(1.2, 60 / Math.max(60, vitals.hr)));
-    document.documentElement.style.setProperty("--hr-dur", `${hrDur.toFixed(2)}s`);
-
-    // شكل الفم
-    mouth.setAttribute("ry", vitals.spo2 < 90 ? "9" : "5");
-  }
-
-  function updateMonitor() {
-    const spo2El = document.getElementById("v-spo2");
-    const hrEl = document.getElementById("v-hr");
-    const rrEl = document.getElementById("v-rr");
-
-    spo2El.textContent = `${vitals.spo2}%`;
-    hrEl.textContent = vitals.hr;
-    rrEl.textContent = vitals.rr;
-    document.getElementById("v-temp-bp").textContent = `${vitals.temp}°C | ${vitals.bp}`;
-
-    spo2El.className = "vital-value " + (vitals.spo2 >= 94 ? "ok" : vitals.spo2 >= 88 ? "warn" : "danger");
-    hrEl.className = "vital-value " + (vitals.hr <= 160 ? "ok" : vitals.hr <= 180 ? "warn" : "danger");
-    rrEl.className = "vital-value " + (vitals.rr <= 50 ? "ok" : vitals.rr <= 62 ? "warn" : "danger");
-  }
-
-  function addLog(text, color = "#cbd5e1") {
-    const box = document.getElementById("log-box");
-    const item = document.createElement("div");
-    item.className = "log-item";
-    item.style.color = color;
-    item.textContent = text;
-    box.prepend(item);
-  }
-
-  function checkOutcome() {
-    if (vitals.spo2 >= caseData.win_spo2) {
-      endSimulation("أحسنت! تم تثبيت الحالة", "نجحت في رفع تشبع الأكسجين وتأمين الحالة التنفسية.", "#4ade80");
-    } else if (vitals.spo2 <= caseData.lose_spo2) {
-      endSimulation("حالة حرجة!", "تدهور الأكسجين لمستوى خطير والمريض يحتاج لدعم تنفسي عاجل.", "#f87171");
-    }
-  }
-
-  function endSimulation(title, msg, color) {
-    finished = true;
-    lastTitle = title;
-    clearInterval(timerInterval);
-    clearInterval(tickInterval);
-    document.querySelectorAll(".action-btn").forEach(b => b.disabled = true);
-
-    const box = document.getElementById("result-box");
-    box.style.display = "block";
-    box.style.borderColor = color;
-    document.getElementById("result-title").textContent = title;
-    document.getElementById("result-title").style.color = color;
-    document.getElementById("result-msg").textContent = msg;
-    document.getElementById("result-score").textContent = `النقاط: ${score} | الوقت: ${document.getElementById("timer").textContent}`;
-    document.getElementById("result-debrief").textContent = `خلاصة سريرية: ${caseData.debrief}`;
-  }
-
-  async function shareResult() {
-    const text = `محاكي طوارئ الأطفال (${caseData.title})\nالنتيجة: ${lastTitle}\nالنقاط: ${score} | الوقت: ${document.getElementById("timer").textContent}\nSpO2 النهائي: ${vitals.spo2}%`;
-    if (navigator.share) {
-      try { await navigator.share({ text }); return; } catch (_) {}
-    }
-    if (navigator.clipboard) {
-      await navigator.clipboard.writeText(text);
-      alert("تم نسخ النتيجة، يمكنك لصقها في واتساب.");
-    }
-  }
-
-  startSimulation();
-</script>
-</body>
-</html>
+    if (action.effect.spo2) vitals.spo2 = Math.min(100, Math.max(5
